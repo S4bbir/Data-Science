@@ -1,0 +1,348 @@
+---
+title: "Data Science Project"
+author: "STUDENT EXAM PERFORMANCE CLASSIFICATION USING SUPERVISED LEARNING METHODS"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# A. Data Understanding
+
+## 1. Loading Packages and Dataset
+
+```{r}
+packages <- c("ggplot2", "dplyr", "scales", "tidyr", "GGally", "readr",
+              "psych", "corrplot", "caret")
+
+installed_packages <- rownames(installed.packages())
+for (pkg in packages) {
+  if (!(pkg %in% installed_packages)) {
+    install.packages(pkg)
+  }
+  library(pkg, character.only = TRUE)
+}
+
+# Load dataset (make sure student_performance.csv is in your project folder)
+data <- read_csv("student_performance.csv")
+```
+
+## 2. Displaying the First Few Rows
+
+```{r}
+head(data)
+```
+
+## 3. Show Shape (rows x columns)
+
+```{r}
+dim(data)
+nrow(data)
+ncol(data)
+```
+
+## 4. Display Data Types of Each Column
+
+```{r}
+str(data)
+```
+
+### Identifying numerical features
+
+```{r}
+numeric_features <- names(data)[sapply(data, is.numeric)]
+numeric_features
+```
+
+### Identifying categorical features
+
+```{r}
+categorical_features <- names(data)[sapply(data, function(x) is.character(x) | is.factor(x))]
+categorical_features
+```
+
+## 5. Basic Descriptive Statistics
+
+The following descriptive statistics are calculated: Mean, Median, Standard
+Deviation, Minimum, Maximum, and Count.
+
+```{r}
+numeric_data <- data[numeric_features]
+descriptive_stats <- psych::describe(numeric_data)
+descriptive_stats
+```
+
+# B. Data Exploration & Visualization
+
+## 1. Univariate Analysis
+
+### Histogram (Study Hours Distribution)
+
+```{r}
+ggplot(data, aes(x = `Study Hours`)) +
+  geom_histogram(binwidth = 2, fill = "skyblue", color = "black") +
+  labs(title = "Study Hours Distribution",
+       x = "Study Hours",
+       y = "Frequency")
+```
+
+### Boxplot (Previous Exam Score Outliers)
+
+```{r}
+ggplot(data, aes(y = `Previous Exam Score`)) +
+  geom_boxplot(fill = "orange") +
+  labs(title = "Boxplot of Previous Exam Score")
+```
+
+### Bar Chart (Gender Distribution)
+
+```{r}
+ggplot(data, aes(x = Gender)) +
+  geom_bar(fill = "steelblue") +
+  labs(title = "Gender Distribution",
+       x = "Gender",
+       y = "Count")
+```
+
+### Frequency of Categorical Variables
+
+```{r}
+table(data$Gender)
+table(data$`Part-Time Job`)
+table(data$`Extra Classes`)
+table(data$`Exam Result`)
+```
+
+## 2. Bivariate Analysis
+
+### Correlation Matrix Heatmap
+
+```{r}
+numeric_cols <- data[, numeric_features]
+cor_mat <- cor(numeric_cols, use = "complete.obs")
+corrplot(cor_mat,
+         method = "color",
+         addCoef.col = "black",
+         number.cex = 0.7,
+         tl.col = "black",
+         tl.srt = 45)
+```
+
+### Scatter Plots for Numeric Pairs
+
+```{r}
+# Study Hours vs Previous Exam Score
+ggplot(data, aes(x = `Study Hours`, y = `Previous Exam Score`)) +
+  geom_point(color = "red") +
+  labs(title = "Relationship between Study Hours and Previous Exam Score",
+       x = "Study Hours",
+       y = "Previous Exam Score")
+```
+
+```{r}
+# Attendance Percentage vs Previous Exam Score
+ggplot(data, aes(x = `Attendance Percentage`, y = `Previous Exam Score`)) +
+  geom_point(color = "blue") +
+  labs(title = "Attendance Percentage vs Previous Exam Score",
+       x = "Attendance Percentage",
+       y = "Previous Exam Score")
+```
+
+```{r}
+# Sleep Hours vs Study Hours
+ggplot(data, aes(x = `Sleep Hours`, y = `Study Hours`)) +
+  geom_point(color = "darkgreen") +
+  labs(title = "Sleep Hours vs Study Hours",
+       x = "Sleep Hours",
+       y = "Study Hours")
+```
+
+### Boxplots Between Categorical and Numeric Features
+
+```{r}
+# Study Habits vs Previous Exam Score
+ggplot(data, aes(x = `Study Habits`, y = `Previous Exam Score`)) +
+  geom_boxplot(fill = "lightblue") +
+  labs(title = "Previous Exam Score by Study Habits",
+       x = "Study Habits",
+       y = "Previous Exam Score")
+```
+
+```{r}
+# Part-Time Job vs Study Hours
+ggplot(data, aes(x = `Part-Time Job`, y = `Study Hours`)) +
+  geom_boxplot(fill = "orange") +
+  labs(title = "Study Hours by Part-Time Job Status",
+       x = "Part-Time Job",
+       y = "Study Hours")
+```
+
+## 3. Identify Patterns, Skewness, and Possible Outliers
+
+### Skewness Detection
+
+```{r}
+psych::describe(numeric_data)$skew
+```
+
+### Outlier Detection
+
+```{r}
+boxplot(data$Age, main = "Outliers in Age")
+boxplot(data$`Study Hours`, main = "Outliers in Study Hours")
+boxplot(data$`Previous Exam Score`, main = "Outliers in Previous Exam Score")
+boxplot(data$`Attendance Percentage`, main = "Outliers in Attendance Percentage")
+```
+
+# C. Data Preprocessing
+
+## 0. Create Missing Values & Outliers Manually
+
+*(This step simulates messy real-world data for practice. Skip this chunk
+if your dataset is already clean and you don't need to demonstrate cleaning.)*
+
+```{r}
+set.seed(123)
+
+# Insert NA in numeric columns
+for (col in numeric_features) {
+  na_indices <- sample(1:nrow(data), 3)
+  data[na_indices, col] <- NA
+}
+
+# Insert NA in categorical columns
+for (col in categorical_features) {
+  na_indices <- sample(1:nrow(data), 2)
+  data[na_indices, col] <- NA
+}
+
+# Insert some extreme outliers
+data$Age[sample(1:nrow(data), 2)] <- data$Age[sample(1:nrow(data), 2)] * 3
+data$`Study Hours`[sample(1:nrow(data), 2)] <- data$`Study Hours`[sample(1:nrow(data), 2)] * 4
+```
+
+## 1. Handling Missing Values
+
+### Detect Missing Values
+
+```{r}
+colSums(is.na(data))
+```
+
+### Replace Missing Values (Numeric -> mean, Categorical -> mode)
+
+```{r}
+for (col in numeric_features) {
+  data[[col]][is.na(data[[col]])] <- mean(data[[col]], na.rm = TRUE)
+}
+
+get_mode <- function(v) {
+  uniqv <- unique(v)
+  uniqv[which.max(tabulate(match(v, uniqv)))]
+}
+
+for (col in categorical_features) {
+  data[[col]][is.na(data[[col]])] <- get_mode(data[[col]])
+}
+```
+
+## 2. Handling Outliers
+
+### Detect Outliers (IQR method)
+
+```{r}
+detect_outliers <- function(x) {
+  Q1 <- quantile(x, 0.25)
+  Q3 <- quantile(x, 0.75)
+  IQR <- Q3 - Q1
+  lower <- Q1 - 1.5 * IQR
+  upper <- Q3 + 1.5 * IQR
+  x < lower | x > upper
+}
+
+outliers <- sapply(data[numeric_features], detect_outliers)
+colSums(outliers)
+```
+
+### Remove/Cap Outliers
+
+```{r}
+remove_outliers <- function(x) {
+  Q1 <- quantile(x, 0.25)
+  Q3 <- quantile(x, 0.75)
+  IQR <- Q3 - Q1
+  lower <- Q1 - 1.5 * IQR
+  upper <- Q3 + 1.5 * IQR
+  x[x < lower] <- lower
+  x[x > upper] <- upper
+  return(x)
+}
+
+data[numeric_features] <- lapply(data[numeric_features], remove_outliers)
+```
+
+## 3. Data Conversion
+
+### Log Transformation (Fix Skewness, if needed)
+
+```{r}
+# Only log-transform columns that are right-skewed and strictly positive.
+# Check skewness first (see section B.3) before applying.
+data$`Attendance Percentage` <- log(data$`Attendance Percentage` + 1)
+```
+
+### Remove Single-Level Categorical Columns
+
+```{r}
+single_level_cols <- names(data[categorical_features])[sapply(data[categorical_features], function(x) length(unique(x)) == 1)]
+if (length(single_level_cols) > 0) {
+  data <- data[, !(names(data) %in% single_level_cols)]
+  categorical_features <- setdiff(categorical_features, single_level_cols)
+}
+```
+
+### Label Encoding & One-Hot Encoding
+
+```{r}
+data[categorical_features] <- lapply(data[categorical_features], as.factor)
+dummy <- dummyVars(~ ., data = data)
+data <- data.frame(predict(dummy, newdata = data))
+
+# Verify all features are numeric
+str(data)
+```
+
+## 4. Data Transformation
+
+### Standardization (Z-score Normalization)
+
+```{r}
+preproc <- preProcess(data, method = c("center", "scale"))
+data_scaled <- predict(preproc, data)
+```
+
+## 5. Feature Selection
+
+### Correlation Analysis (remove highly correlated features)
+
+```{r}
+cor_matrix <- cor(data_scaled)
+high_corr <- findCorrelation(cor_matrix, cutoff = 0.9)
+data_final <- data_scaled[, -high_corr]
+```
+
+### Variance Threshold Method (remove near-constant features)
+
+```{r}
+variance_values <- apply(data_final, 2, var)
+data_final <- data_final[, variance_values > 0.1]
+```
+
+### Final Dataset After Preprocessing
+
+```{r}
+head(data_final)
+dim(data_final)
+```
